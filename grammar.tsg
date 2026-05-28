@@ -1,0 +1,721 @@
+// Pony grammar for tree-sitter (native DSL).
+// Translated from grammar.js.
+
+let PREC = {
+    LAMBDA: -2,
+    PARENTHESES: -1,
+    ASSIGNMENT: 1,
+    BINARY: 2,
+    CAST: 3,
+    UNARY: 4,
+    CALL: 5,
+    MEMBER: 6,
+    TYPEARGS: 7,
+    ARRAY_LITERAL: 8,
+}
+
+macro sep1(sep: rule_t, rule: rule_t) rule_t {
+    seq(rule, repeat(seq(sep, rule)))
+}
+
+macro comma_sep1(rule: rule_t) rule_t { sep1(",", rule) }
+
+macro comma_sep(rule: rule_t) rule_t { optional(comma_sep1(rule)) }
+
+macro binop_l_binary(op: rule_t) rule_t {
+    prec_left(PREC.BINARY, seq(
+        field(left, expression),
+        field(operator, op),
+        field(right, expression),
+    ))
+}
+
+grammar {
+    language: "pony",
+    externals: [_type_args_start, block_comment, _multiline_string_content],
+    extras: [line_comment, block_comment, regexp(r"\s")],
+    supertypes: [expression, literal, statement, type],
+    word: identifier,
+}
+
+rule source_file { seq(optional(string), repeat(statement)) }
+
+rule statement {
+    choice(
+        use_statement, type_alias, actor_definition,
+        class_definition, primitive_definition, interface_definition,
+        trait_definition, struct_definition,
+    )
+}
+
+rule use_statement {
+    seq(
+        "use",
+        optional(seq(identifier, "=")),
+        choice(string, ffi_method),
+        optional(platform_specifier),
+    )
+}
+
+rule ffi_method {
+    seq(
+        "@",
+        choice(identifier, string),
+        field(returns, seq("[", type, "]")),
+        parameters,
+        optional("?"),
+    )
+}
+
+rule platform_specifier { if_block }
+
+rule type_alias {
+    seq(
+        "type",
+        identifier,
+        optional(alias(generic_parameters, type_parameters)),
+        "is",
+        type,
+        optional(string),
+    )
+}
+
+rule members {
+    choice(
+        repeat1(field),
+        repeat1(choice(constructor, method, behavior)),
+        seq(repeat1(field), repeat1(choice(constructor, method, behavior))),
+    )
+}
+
+rule actor_definition {
+    seq(
+        "actor",
+        optional(annotation),
+        identifier,
+        optional(generic_parameters),
+        optional(seq("is", type)),
+        optional(string),
+        optional(members),
+    )
+}
+
+rule class_definition {
+    seq(
+        "class",
+        optional(annotation),
+        optional(capability),
+        identifier,
+        optional(generic_parameters),
+        optional(seq("is", type)),
+        optional(string),
+        optional(members),
+    )
+}
+
+rule primitive_definition {
+    seq(
+        "primitive",
+        optional(annotation),
+        identifier,
+        optional(generic_parameters),
+        optional(seq("is", type)),
+        optional(string),
+        optional(members),
+    )
+}
+
+rule interface_definition {
+    seq(
+        "interface",
+        optional(annotation),
+        optional(capability),
+        identifier,
+        optional(generic_parameters),
+        optional(seq("is", type)),
+        optional(string),
+        optional(members),
+    )
+}
+
+rule trait_definition {
+    seq(
+        "trait",
+        optional(annotation),
+        optional(capability),
+        identifier,
+        optional(generic_parameters),
+        optional(seq("is", type)),
+        optional(string),
+        optional(members),
+    )
+}
+
+rule struct_definition {
+    seq(
+        "struct",
+        optional(annotation),
+        optional(capability),
+        identifier,
+        optional(generic_parameters),
+        optional(seq("is", type)),
+        optional(string),
+        optional(members),
+    )
+}
+
+rule field {
+    seq(
+        choice("embed", "let", "var"),
+        field(name, identifier),
+        ":",
+        type,
+        optional(seq("=", expression)),
+        optional(string),
+    )
+}
+
+rule constructor {
+    seq(
+        "new",
+        optional(annotation),
+        optional(capability),
+        identifier,
+        optional(generic_parameters),
+        parameters,
+        optional("?"),
+        optional(choice(seq("=>", block), string)),
+    )
+}
+
+rule method {
+    seq(
+        "fun",
+        optional(annotation),
+        optional(capability),
+        optional("@"),
+        identifier,
+        optional(generic_parameters),
+        parameters,
+        optional(seq(":", field(returns, type))),
+        optional("?"),
+        optional(choice(seq("=>", block), string)),
+    )
+}
+
+rule behavior {
+    seq(
+        "be",
+        optional(annotation),
+        optional(capability),
+        identifier,
+        optional(generic_parameters),
+        parameters,
+        optional(choice(seq("=>", block), string)),
+    )
+}
+
+rule annotation { seq("\\", comma_sep1(identifier), "\\") }
+
+rule capability { choice("iso", "trn", "ref", "val", "box", "tag") }
+
+rule parameters { seq("(", comma_sep(parameter), ")") }
+
+rule parameter {
+    choice(
+        seq(
+            field(name, identifier),
+            ":",
+            type,
+            optional(seq("=", expression)),
+        ),
+        "...",
+    )
+}
+
+rule type {
+    choice(
+        base_type, aliased_type, ephemeral_type, read_type, send_type,
+        share_type, alias_type, any_type, iso_type, trn_type, ref_type,
+        val_type, box_type, tag_type, tuple_type, union_type,
+        intersection_type, viewpoint_type, lambda_type, this,
+    )
+}
+
+rule base_type {
+    prec_right(0, seq(
+        field(name, sep1(".", identifier)),
+        optional(type_args),
+    ))
+}
+
+rule type_args {
+    seq(
+        alias(_type_args_start, "["),
+        comma_sep1(type),
+        "]",
+    )
+}
+
+rule read_type { seq(choice(base_type, lambda_type), "#read") }
+rule send_type { seq(choice(base_type, lambda_type), "#send") }
+rule share_type { seq(choice(base_type, lambda_type), "#share") }
+rule alias_type { seq(choice(base_type, lambda_type), "#alias") }
+rule any_type { seq(choice(base_type, lambda_type), "#any") }
+rule iso_type { seq(choice(base_type, lambda_type), "iso") }
+rule trn_type { seq(choice(base_type, lambda_type), "trn") }
+rule ref_type { seq(choice(base_type, lambda_type), "ref") }
+rule val_type { seq(choice(base_type, lambda_type), "val") }
+rule box_type { seq(choice(base_type, lambda_type), "box") }
+rule tag_type { seq(choice(base_type, lambda_type), "tag") }
+
+rule aliased_type { seq(type, "!") }
+
+rule ephemeral_type { seq(type, "^") }
+
+rule tuple_type { seq("(", comma_sep1(type), ")") }
+
+rule union_type {
+    prec_right(0, choice(
+        seq("(", type, repeat1(prec_right(0, seq("|", type))), ")"),
+        seq(type, repeat1(prec_right(0, seq("|", type)))),
+    ))
+}
+
+rule intersection_type {
+    prec_right(0, choice(
+        seq("(", type, repeat1(prec_right(0, seq("&", type))), ")"),
+        seq(type, repeat1(prec_right(0, seq("&", type)))),
+    ))
+}
+
+rule viewpoint_type { prec_right(0, seq(type, "->", type)) }
+
+rule lambda_parameters { seq("(", comma_sep(type), ")") }
+
+rule lambda_type {
+    seq(
+        optional("@"),
+        "{",
+        optional(capability),
+        optional(identifier),
+        optional(alias(generic_parameters, type_parameters)),
+        lambda_parameters,
+        optional(seq(":", field(returns, type))),
+        optional("?"),
+        "}",
+    )
+}
+
+rule block {
+    prec_left(0, seq(expression, repeat(seq(optional(";"), expression))))
+}
+
+rule expression {
+    choice(
+        unary_expression, binary_expression, assignment_expression,
+        variable_declaration, cast_expression, call_expression,
+        lambda_expression, partial_application, chain_expression,
+        if_statement, iftype_statement, for_statement, while_statement,
+        try_statement, with_statement, repeat_statement, recover_statement,
+        match_statement, return_statement, continue_statement,
+        break_statement, consume_statement, member_expression,
+        parenthesized_expression, tuple_expression, generic_expression,
+        literal, identifier, ffi_identifier, this, error,
+        compile_intrinsic, compile_error, location,
+    )
+}
+
+rule error { "error" }
+
+rule compile_intrinsic { "compile_intrinsic" }
+
+rule compile_error { prec_left(0, seq("compile_error", optional(string))) }
+
+rule location { "__loc" }
+
+rule unary_expression {
+    prec_left(PREC.UNARY, seq(
+        field(operator, choice("-", "not", "-~", "addressof", "digestof")),
+        field(argument, expression),
+    ))
+}
+
+rule binary_expression {
+    choice(
+        binop_l_binary("+"), binop_l_binary("-"), binop_l_binary("*"),
+        binop_l_binary("/"), binop_l_binary("%"), binop_l_binary("%%"),
+        binop_l_binary("<<"), binop_l_binary(">>"),
+        binop_l_binary("and"), binop_l_binary("or"), binop_l_binary("xor"),
+        binop_l_binary("is"), binop_l_binary("isnt"),
+        binop_l_binary("=="), binop_l_binary("!="),
+        binop_l_binary(">"), binop_l_binary(">="), binop_l_binary("<="), binop_l_binary("<"),
+        binop_l_binary("+~"), binop_l_binary("-~"), binop_l_binary("*~"),
+        binop_l_binary("/~"), binop_l_binary("%~"), binop_l_binary("%%~"),
+        binop_l_binary("<<~"), binop_l_binary(">>~"),
+        binop_l_binary("==~"), binop_l_binary("!=~"),
+        binop_l_binary(">~"), binop_l_binary(">=~"), binop_l_binary("<=~"), binop_l_binary("<~"),
+        binop_l_binary("+?"), binop_l_binary("-?"), binop_l_binary("*?"),
+        binop_l_binary("/?"), binop_l_binary("%?"), binop_l_binary("%%?"),
+    )
+}
+
+rule tuple_expression {
+    prec(PREC.PARENTHESES, seq(
+        "(", expression, ",", comma_sep1(expression), ")",
+    ))
+}
+
+rule generic_expression {
+    seq(choice(identifier, ffi_identifier), type_args)
+}
+
+rule assignment_expression {
+    prec_left(PREC.ASSIGNMENT, seq(expression, "=", block))
+}
+
+rule variable_declaration {
+    prec_right(0, seq(
+        choice("let", "var"),
+        identifier,
+        optional(seq(":", type)),
+    ))
+}
+
+rule cast_expression {
+    prec(PREC.CAST, seq(expression, "as", type))
+}
+
+rule call_expression {
+    prec(PREC.CALL, seq(
+        field(callee, expression),
+        arguments,
+        optional("?"),
+    ))
+}
+
+rule arguments {
+    seq(
+        token_immediate("("),
+        field(positional, comma_sep(expression)),
+        optional(named_arguments),
+        ")",
+    )
+}
+
+rule chain_expression {
+    prec_right(PREC.CALL, seq(expression, ".>", expression))
+}
+
+rule named_arguments { seq("where", comma_sep(named_argument)) }
+
+rule named_argument { seq(identifier, "=", expression) }
+
+rule lambda_expression {
+    seq(
+        optional("@"),
+        "{",
+        optional(capability),
+        "(",
+        comma_sep(lambda_parameter),
+        ")",
+        optional(lambda_captures),
+        optional(seq(":", type)),
+        optional("?"),
+        "=>",
+        block,
+        "}",
+        optional(capability),
+    )
+}
+
+rule lambda_parameter {
+    prec(PREC.LAMBDA, seq(
+        field(name, identifier),
+        optional(seq(":", type)),
+        optional(seq("=", expression)),
+    ))
+}
+
+rule lambda_captures {
+    seq(
+        "(",
+        comma_sep(seq(
+            identifier,
+            optional(seq(":", type)),
+            optional(seq("=", expression)),
+        )),
+        ")",
+    )
+}
+
+rule partial_application {
+    prec_left(PREC.MEMBER, seq(expression, "~", expression))
+}
+
+rule member_expression {
+    prec_left(PREC.MEMBER, seq(expression, ".", expression))
+}
+
+rule parenthesized_expression {
+    prec(PREC.PARENTHESES, seq("(", expression, ")"))
+}
+
+rule if_statement {
+    seq(
+        if_block,
+        then_block,
+        repeat(elseif_block),
+        optional(else_block),
+        "end",
+    )
+}
+
+rule if_block {
+    seq(choice("if", "ifdef"), optional(annotation), block)
+}
+
+rule then_block { seq("then", optional(annotation), block) }
+
+rule elseif_block {
+    seq("elseif", optional(annotation), block, then_block)
+}
+
+rule iftype_statement {
+    seq(
+        "iftype",
+        type,
+        "<:",
+        type,
+        then_block,
+        repeat(elseiftype_block),
+        optional(else_block),
+        "end",
+    )
+}
+
+rule elseiftype_block {
+    seq(
+        "elseif",
+        optional(annotation),
+        seq(type, "<:", type),
+        then_block,
+    )
+}
+
+rule else_block { seq("else", optional(annotation), block) }
+
+rule for_statement {
+    seq(
+        "for",
+        choice(identifier, tuple_expression),
+        "in",
+        field(collection, expression),
+        do_block,
+    )
+}
+
+rule while_statement {
+    seq("while", optional(annotation), repeat1(expression), do_block)
+}
+
+rule try_statement {
+    seq(
+        "try",
+        optional(annotation),
+        block,
+        optional(else_block),
+        optional(then_block),
+        "end",
+    )
+}
+
+rule with_statement {
+    seq("with", optional(annotation), comma_sep1(with_elem), do_block)
+}
+
+rule with_elem { seq(identifier, "=", block) }
+
+rule repeat_statement {
+    seq(
+        "repeat",
+        optional(annotation),
+        block,
+        "until",
+        optional(annotation),
+        expression,
+        optional(else_block),
+        "end",
+    )
+}
+
+rule do_block {
+    seq("do", block, optional(else_block), "end")
+}
+
+rule recover_statement {
+    seq(
+        "recover",
+        optional(annotation),
+        optional(capability),
+        block,
+        "end",
+    )
+}
+
+rule match_statement {
+    seq(
+        "match",
+        optional(annotation),
+        block,
+        repeat1(case_statement),
+        optional(else_block),
+        "end",
+    )
+}
+
+rule case_statement {
+    seq(
+        "|",
+        optional(annotation),
+        choice(
+            seq(
+                seq(expression, repeat(seq("|", expression))),
+                optional(if_block),
+            ),
+            if_block,
+        ),
+        "=>",
+        block,
+    )
+}
+
+rule return_statement {
+    prec_left(0, seq("return", optional(block)))
+}
+
+rule continue_statement {
+    prec_left(0, seq("continue", optional(block)))
+}
+
+rule break_statement {
+    prec_left(0, seq("break", optional(block)))
+}
+
+rule consume_statement {
+    seq("consume", optional(capability), identifier)
+}
+
+rule generic_parameter {
+    seq(
+        identifier,
+        optional(seq(":", type)),
+        optional(seq("=", field(default, type))),
+    )
+}
+
+rule generic_parameters {
+    seq("[", comma_sep1(generic_parameter), "]")
+}
+
+rule literal {
+    choice(array_literal, object_literal, number, float, string, character, boolean)
+}
+
+rule array_literal {
+    seq(
+        "[",
+        optional(seq("as", type, ":")),
+        optional(block),
+        "]",
+    )
+}
+
+rule object_literal {
+    seq(
+        "object",
+        optional(capability),
+        optional(seq("is", type)),
+        optional(members),
+        "end",
+    )
+}
+
+rule number {
+    token(choice(
+        regexp(r"0[xX][0-9a-fA-F][0-9a-fA-F_]*"),
+        regexp(r"0[bB][01][01_]*"),
+        regexp(r"[0-9][0-9_]*"),
+    ))
+}
+
+rule float {
+    token(choice(
+        seq(regexp(r"[0-9][0-9_]*"), regexp(r"[eE][+-]?[0-9]+")),
+        seq(regexp(r"[0-9][0-9_]*\.[0-9][0-9_]*"), optional(regexp(r"[eE][+-]?[0-9]+"))),
+    ))
+}
+
+rule string {
+    choice(_string_literal, _multiline_string_literal)
+}
+
+rule _string_literal {
+    seq(
+        "\"",
+        repeat(choice(string_content, _escape_sequence)),
+        "\"",
+    )
+}
+
+rule _multiline_string_literal {
+    prec_right(0, seq(
+        "\"\"\"",
+        repeat(alias(_multiline_string_content, string_content)),
+        "\"\"\"",
+    ))
+}
+
+rule character {
+    seq(
+        "'",
+        repeat1(choice(character_content, _escape_sequence)),
+        "'",
+    )
+}
+
+rule character_content { token_immediate(prec(2, regexp(r"[^'\\]+"))) }
+
+rule string_content { token_immediate(prec(1, regexp(r#"[^"\\]+"#))) }
+
+rule _escape_sequence {
+    choice(
+        prec(2, token_immediate(seq("\\", regexp(r#"[^abfnrtvxu'\"\\\?]"#)))),
+        prec(1, escape_sequence),
+    )
+}
+
+rule escape_sequence {
+    token_immediate(seq("\\", choice(
+        regexp(r"[^xu0-7]"),
+        regexp(r"[0-7]{1,3}"),
+        regexp(r"x[0-9a-fA-F]{2}"),
+        regexp(r"u[0-9a-fA-F]{4}"),
+        regexp(r"u\{[0-9a-fA-F]+\}"),
+        regexp(r"U[0-9a-fA-F]{8}"),
+    )))
+}
+
+rule boolean { choice("true", "false") }
+
+rule this { "this" }
+
+rule identifier {
+    token(prec(-1, regexp(r"[a-zA-Z_][a-zA-Z0-9_']*")))
+}
+
+rule ffi_identifier { seq("@", choice(identifier, string)) }
+
+rule line_comment {
+    token(seq("//", regexp(r"(\\(.|\r?\n)|[^\\\n])*")))
+}
