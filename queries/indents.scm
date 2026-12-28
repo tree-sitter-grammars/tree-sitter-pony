@@ -1,18 +1,15 @@
 [
-  (use_statement) 
+  (use_statement)
   (actor_definition)
   (class_definition)
   (primitive_definition)
   (interface_definition)
   (trait_definition)
   (struct_definition)
-
   (constructor)
   (method)
   (behavior)
-
   (parameters)
-
   (if_block)
   (then_block)
   (elseif_block)
@@ -23,38 +20,52 @@
   (match_statement)
   (parenthesized_expression)
   (tuple_expression)
-
   (array_literal)
   (object_literal)
-] @indent
+] @indent.begin
 
-(try_statement (block) @indent)
+(try_statement
+  (block) @indent.begin)
 
-(repeat_statement (block) @indent)
+(repeat_statement
+  (block) @indent.begin)
 
-(recover_statement (block) @indent)
+(recover_statement
+  (block) @indent.begin)
 
-(return_statement (block) @indent)
+(return_statement
+  (block) @indent.begin)
 
-(continue_statement (block) @indent)
+(continue_statement
+  (block) @indent.begin)
 
-(break_statement (block) @indent)
+(break_statement
+  (block) @indent.begin)
 
 [
   "}"
   "]"
   ")"
-] @indent_end
+] @indent.end
 
-[ "{" "}" ] @branch
+[
+  "{"
+  "}"
+] @indent.branch
 
-[ "[" "]" ] @branch
+[
+  "["
+  "]"
+] @indent.branch
 
-[ "(" ")" ] @branch
+[
+  "("
+  ")"
+] @indent.branch
 
 [
   (ERROR)
   (string)
   (line_comment)
   (block_comment)
-] @auto
+] @indent.auto
