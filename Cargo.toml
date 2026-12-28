@@ -1,27 +1,30 @@
 [package]
-name = "tree-sitter-pony"
-description = "Pony grammar for tree-sitter"
-version = "1.0.0"
 authors = [
-	"Amaan Qureshi <amaanq12@gmail.com>",
-	"Matthias Wahl <matthiaswahl@m7w3.de>",
+  "Amaan Qureshi <amaanq12@gmail.com>",
+  "Matthias Wahl <matthiaswahl@m7w3.de>",
 ]
-license = "MIT"
-readme = "bindings/rust/README.md"
-keywords = ["incremental", "parsing", "pony"]
-categories = ["parsing", "text-editors"]
-repository = "https://github.com/amaanq/tree-sitter-pony"
-edition = "2021"
 autoexamples = false
+categories = [ "parser-implementations", "parsing", "text-editors" ]
+description = "Pony grammar for tree-sitter"
+edition = "2024"
+keywords = [ "incremental", "parsing", "tree-sitter", "pony" ]
+license = "MIT"
+name = "tree-sitter-pony"
+readme = "README.md"
+repository = "https://github.com/tree-sitter-grammars/tree-sitter-pony"
+version = "1.0.0"
 
 build = "bindings/rust/build.rs"
-include = ["bindings/rust/*", "grammar.js", "queries/*", "src/*"]
+include = [ "bindings/rust/*", "grammar.js", "queries/*", "src/*", "tree-sitter.json", "/LICENSE" ]
 
 [lib]
 path = "bindings/rust/lib.rs"
 
 [dependencies]
-tree-sitter = "~0.20.10"
+tree-sitter-language = "0.1"
 
 [build-dependencies]
-cc = "1.0"
+cc = "1.2"
+
+[dev-dependencies]
+tree-sitter = "0.27.3"

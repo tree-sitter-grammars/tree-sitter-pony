@@ -7,9 +7,6 @@
  * @license MIT
  */
 
-/* eslint-disable arrow-parens */
-/* eslint-disable camelcase */
-/* eslint-disable-next-line spaced-comment */
 /// <reference types="tree-sitter-cli/dsl" />
 // @ts-check
 
@@ -26,7 +23,7 @@ const PREC = {
   ARRAY_LITERAL: 8,
 };
 
-module.exports = grammar({
+export default grammar({
   name: 'pony',
 
   externals: $ => [
@@ -760,7 +757,7 @@ module.exports = grammar({
   },
 });
 
-module.exports.PREC = PREC;
+export {PREC};
 
 /**
  * Creates a rule to optionally match one or more of the rules separated by a comma
